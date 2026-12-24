@@ -1,0 +1,20 @@
+*.iml
+.gradle
+/local.properties
+local.properties
+/.idea/
+.DS_Store
+/build
+/app/build
+/captures
+.externalNativeBuild
+.cxx
+
+# 安全红线：严禁将任何正式签名证书、密码、环境变量与私人导出临时目录提交入库
+keystore/
+*.jks
+*.keystore
+signing.properties
+.env
+.env.*
+dist-oss/

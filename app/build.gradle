@@ -1,0 +1,160 @@
+plugins {
+    alias(libs.plugins.androidApplication)
+    alias(libs.plugins.kotlinAndroid)
+    alias(libs.plugins.kotlinCompose)
+    alias(libs.plugins.ksp)
+    alias(libs.plugins.hiltAndroid)
+}
+
+// 动态感应私有云端扩展风味（公开 GitHub 仓库不含 src/official，拉取后自动仅编译纯净零联网 foss 版）
+def hasOfficialFlavor = file("src/official").exists()
+
+def localProps = new Properties()
+def localPropsFile = rootProject.file("local.properties")
+if (localPropsFile.exists()) {
+    localPropsFile.withInputStream { localProps.load(it) }
+}
+
+def signingProps = new Properties()
+def signingPropsFile = rootProject.file("signing.properties")
+def hasReleaseSigning = false
+if (signingPropsFile.exists()) {
+    signingPropsFile.withInputStream { signingProps.load(it) }
+    def sf = signingProps.getProperty("storeFile", "").trim()
+    hasReleaseSigning = sf && rootProject.file(sf).exists()
+}
+
+android {
+    namespace 'com.xp.drink_anytime'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId "com.xp.drink_anytime"
+        minSdk 24
+        targetSdk 34
+        versionCode 2
+        versionName "2.0.0"
+
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        vectorDrawables {
+            useSupportLibrary true
+        }
+    }
+
+    buildFeatures {
+        compose true
+        buildConfig true
+    }
+
+    signingConfigs {
+        if (hasReleaseSigning) {
+            release {
+                storeFile rootProject.file(signingProps.getProperty("storeFile").trim())
+                storePassword signingProps.getProperty("storePassword").trim()
+                keyAlias signingProps.getProperty("keyAlias").trim()
+                keyPassword signingProps.getProperty("keyPassword").trim()
+                enableV1Signing true
+                enableV2Signing true
+            }
+        }
+    }
+
+    flavorDimensions += "distribution"
+    productFlavors {
+        // 开源纯净离线版：零联网代码、零 INTERNET 权限、零外部依赖
+        foss {
+            dimension "distribution"
+            buildConfigField "String", "REMOTE_PROJECT_URL", '""'
+            buildConfigField "String", "REMOTE_PUBLISHABLE_KEY", '""'
+        }
+        if (hasOfficialFlavor) {
+            // 个人发行云端版：仅在存在 src/official 时自动激活，凭据从 local.properties 或环境变量注入
+            official {
+                dimension "distribution"
+                def remoteUrl = (System.getenv("GULUTA_REMOTE_URL") ?: localProps.getProperty("guluta.remote.url", "")).trim()
+                def remoteKey = (System.getenv("GULUTA_REMOTE_KEY") ?: localProps.getProperty("guluta.remote.key", "")).trim()
+                buildConfigField "String", "REMOTE_PROJECT_URL", "\"${remoteUrl}\""
+                buildConfigField "String", "REMOTE_PUBLISHABLE_KEY", "\"${remoteKey}\""
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (hasReleaseSigning) {
+                signingConfig signingConfigs.release
+            }
+            ndk {
+                abiFilters "arm64-v8a", "armeabi-v7a"
+            }
+        }
+        // 本地实机极限性能包：
+        // 全量开启 R8 代码内联优化 + 资源压缩 + ART AOT Baseline Profile（非 debuggable），
+        // 复用 debug 签名可直接无缝覆盖本地开发包不丢记录，冷启动速度直逼正式商店 Release 包！
+        fast {
+            initWith buildTypes.release
+            debuggable false
+            minifyEnabled true
+            shrinkResources true
+            signingConfig signingConfigs.debug
+            matchingFallbacks = ['release', 'debug']
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    kotlinOptions {
+        jvmTarget = '17'
+    }
+
+    packaging {
+        resources {
+            excludes += '/META-INF/{AL2.0,LGPL2.1}'
+        }
+    }
+}
+
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
+}
+
+dependencies {
+    implementation libs.androidx.core.ktx
+    implementation libs.androidx.lifecycle.runtime.ktx
+    implementation libs.androidx.lifecycle.runtime.compose
+    implementation libs.androidx.lifecycle.viewmodel.compose
+    implementation libs.androidx.activity.compose
+
+    implementation platform(libs.androidx.compose.bom)
+    implementation libs.androidx.compose.ui
+    implementation libs.androidx.compose.ui.graphics
+    implementation libs.androidx.compose.ui.tooling.preview
+    implementation libs.androidx.compose.material3
+    implementation libs.androidx.compose.animation
+    debugImplementation libs.androidx.compose.ui.tooling
+
+    implementation libs.androidx.navigation.compose
+    implementation libs.androidx.hilt.navigation.compose
+
+    implementation libs.hilt.android
+    ksp libs.hilt.compiler
+
+    implementation libs.androidx.room.runtime
+    implementation libs.androidx.room.ktx
+    ksp libs.androidx.room.compiler
+
+    implementation libs.androidx.datastore.preferences
+    implementation libs.kotlinx.coroutines.android
+
+    testImplementation libs.junit
+    testImplementation libs.kotlinx.coroutines.test
+    androidTestImplementation libs.androidx.test.ext.junit
+    androidTestImplementation libs.androidx.test.runner
+    androidTestImplementation libs.kotlinx.coroutines.test
+}

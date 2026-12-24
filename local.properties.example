@@ -1,0 +1,8 @@
+# 示例配置（勿提交真实密码与密钥到 Git 仓库）
+# 开源纯净离线版（foss）无需以下两项配置，留空即可直接编译运行！
+#
+# sdk.dir=C\:\\Users\\YourName\\AppData\\Local\\Android\\Sdk
+#
+# 若需构建个人云端发行版（official），请将以下两项填写入本机 local.properties：
+# guluta.remote.url=https://your-project-ref.supabase.co
+# guluta.remote.key=your-publishable-key

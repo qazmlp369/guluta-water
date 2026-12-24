@@ -1,0 +1,17 @@
+<resources>
+    <string name="app_name">咕噜獭</string>
+    <string name="widget_large_name">咕噜獭补水站 (4×2)</string>
+    <string name="widget_large_desc">三色云雾柔彩全能仪表卡，查看萌宠进化、进度与下次提醒，双档秒记一杯水</string>
+    <string name="widget_compact_name">小獭养成盒 (2×2)</string>
+    <string name="widget_compact_desc">冰川晴空方形卡片，圆光萌宠陪伴与一键打卡</string>
+    <string name="widget_v1x2_name">竖屏萌宠杯 (1×2)</string>
+    <string name="widget_v1x2_desc">薄荷嫩芽竖排窄卡，完美填补桌面单列空位</string>
+    <string name="widget_p2x1_name">元气补水条 (2×1)</string>
+    <string name="widget_p2x1_desc">暖杏蜜桃迷你横条，仅占 1 行超省空间</string>
+    <string name="widget_b4x1_name">桌面秒喝栏 (4×1)</string>
+    <string name="widget_b4x1_desc">薰衣草柔雾宽条，单行自带双档快捷记杯按钮</string>
+    <string name="shortcut_widget_studio_short">桌面小卡片</string>
+    <string name="shortcut_widget_studio_long">挑选 5 款萌宠桌面卡片</string>
+    <string name="shortcut_pin_large_short">咕噜獭补水站</string>
+    <string name="shortcut_pin_large_long">添加「咕噜獭补水站 4×2」到桌面</string>
+</resources>

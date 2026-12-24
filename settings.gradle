@@ -1,0 +1,43 @@
+pluginManagement {
+    repositories {
+        maven { url = uri("https://maven.aliyun.com/repository/google") }
+        maven { url = uri("https://maven.aliyun.com/repository/public") }
+        maven { url = uri("https://maven.aliyun.com/repository/gradle-plugin") }
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+    resolutionStrategy {
+        eachPlugin {
+            switch (requested.id.id) {
+                case "com.android.application":
+                    useModule("com.android.tools.build:gradle:${requested.version}")
+                    break
+                case "org.jetbrains.kotlin.android":
+                    useModule("org.jetbrains.kotlin:kotlin-gradle-plugin:${requested.version}")
+                    break
+                case "org.jetbrains.kotlin.plugin.compose":
+                    useModule("org.jetbrains.kotlin:compose-compiler-gradle-plugin:${requested.version}")
+                    break
+                case "com.google.dagger.hilt.android":
+                    useModule("com.google.dagger:hilt-android-gradle-plugin:${requested.version}")
+                    break
+                case "com.google.devtools.ksp":
+                    useModule("com.google.devtools.ksp:symbol-processing-gradle-plugin:${requested.version}")
+                    break
+            }
+        }
+    }
+}
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        maven { url = uri("https://maven.aliyun.com/repository/google") }
+        maven { url = uri("https://maven.aliyun.com/repository/public") }
+        google()
+        mavenCentral()
+    }
+}
+
+rootProject.name = "Drink_Anytime"
+include ':app'
