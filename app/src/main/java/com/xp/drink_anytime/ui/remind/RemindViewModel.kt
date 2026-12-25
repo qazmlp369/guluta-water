@@ -139,6 +139,7 @@ class RemindViewModel @Inject constructor(
                 sprintPlan = plan,
                 sprintWindowNotice = sprintNotice,
                 sprintDeferredToNextWindow = sprintSchedule?.deferredToNextWindow == true,
+                preferredReminderMl = settings.selectedVolumeMl,
                 defaultPreviewMl = if (settings.reminderMode == ReminderMode.SPRINT) plan.doseMl else settings.selectedVolumeMl,
                 todayDrinkCount = todayDrinkMinutes.size,
             )
@@ -293,6 +294,13 @@ class RemindViewModel @Inject constructor(
     ) {
         viewModelScope.launch {
             settingsRepository.updateCustomReminderSound(type, uriOrPath, displayName)
+        }
+    }
+
+    fun updatePreferredReminderMl(volumeMl: Int) {
+        viewModelScope.launch {
+            settingsRepository.updateSelectedVolume(volumeMl.coerceIn(10, 1000))
+            reminderScheduler.syncSchedule()
         }
     }
 

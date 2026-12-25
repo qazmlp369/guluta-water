@@ -11,7 +11,7 @@ class CalculateSprintPlanUseCase @Inject constructor() {
     operator fun invoke(totalMl: Int, durationHours: Int, preferredCupMl: Int = 250): SprintPlan {
         val safeTotal = totalMl.coerceIn(200, 4000)
         val safeHours = durationHours.coerceIn(1, 12)
-        val safeCup = preferredCupMl.coerceIn(100, 600)
+        val safeCup = preferredCupMl.coerceIn(30, 600)
 
         val count = max(1, ceil(safeTotal.toDouble() / safeCup).toInt())
         val rawInterval = (safeHours * 60) / count

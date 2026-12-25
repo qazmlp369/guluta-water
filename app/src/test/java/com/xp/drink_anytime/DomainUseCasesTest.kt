@@ -335,4 +335,20 @@ class DomainUseCasesTest {
         assertTrue(noonSchedule.triggerMillisList.isNotEmpty())
         assertTrue(noonSchedule.triggerMillisList.all { timeline.isWithinAllowedWindow(eveningSettings, it, respectNoonQuiet = true) })
     }
+
+    @Test
+    fun smallSipVolumesWorkAcrossDrinkTypesAndSprintPlan() {
+        // 验证女生小口饮水量（10ml / 30ml / 50ml / 80ml）换算准确，不丢失也不被抬高
+        assertEquals(10, DrinkType.WATER.toEffectiveMl(10))
+        assertEquals(30, DrinkType.WATER.toEffectiveMl(30))
+        assertEquals(48, DrinkType.TEA.toEffectiveMl(50))
+        assertEquals(64, DrinkType.COFFEE.toEffectiveMl(80))
+
+        // 冲刺模式支持小口 50ml / 80ml 合理拆分
+        val calc = CalculateSprintPlanUseCase()
+        val smallPlan = calc(totalMl = 400, durationHours = 2, preferredCupMl = 80)
+        assertEquals(5, smallPlan.reminderCount)
+        assertEquals(80, smallPlan.doseMl)
+        assertEquals(24, smallPlan.intervalMinutes)
+    }
 }

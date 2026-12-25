@@ -18,3 +18,4 @@ signing.properties
 .env
 .env.*
 dist-oss/
+dist-release/

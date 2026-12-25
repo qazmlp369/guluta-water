@@ -34,7 +34,7 @@ class ReminderReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
         val action = intent.action ?: ACTION_TRIGGER_REMINDER
-        val suggestedMl = intent.getIntExtra(EXTRA_SUGGESTED_ML, 250).coerceIn(50, 1000)
+        val suggestedMl = intent.getIntExtra(EXTRA_SUGGESTED_ML, 250).coerceIn(10, 1000)
         val isTest = intent.getBooleanExtra(EXTRA_IS_TEST, false)
         val pendingResult = goAsync()
 

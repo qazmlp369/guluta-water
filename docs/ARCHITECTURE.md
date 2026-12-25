@@ -35,7 +35,7 @@ flowchart TB
 
     subgraph System["⑤ 系统外设通道（不打开 App 也能运行）"]
         ReminderSys["reminder/ 提醒引擎<br/>精准闹钟 / 锁屏亮屏页 / 手表手环穿戴同步"]
-        WidgetSys["widget/ 桌面小组件<br/>4×2 柔彩仪表卡 & 2×2 迷你打卡卡"]
+        WidgetSys["widget/ 桌面小组件<br/>5 款多彩桌面快捷卡片（4×2 / 4×1 / 2×2 / 2×1 / 1×2）"]
     end
 
     UI <--> VM
@@ -122,7 +122,7 @@ sequenceDiagram
     VM->>DB: 按当前饮品水合系数写入记录
     DB-->>VM: Flow 自动推送最新今日汇总
     VM->>Alarm: syncSchedule() 喝完自动顺延下一次提醒
-    VM->>Widget: refreshAllAsync() 同步刷新桌面 4×2 / 2×2 卡片
+    VM->>Widget: refreshAllAsync() 同步刷新桌面 5 款多彩快捷卡片
     VM-->>User: 顶部弹 4 秒撤销条 + 数字机械翻牌 + 小水獭开心回弹
 ```
 
@@ -144,8 +144,8 @@ sequenceDiagram
     Recv->>Notif: 撤回通知 + 写库 + 顺延闹钟 + 刷新桌面卡片
 ```
 
-### 4. 桌面快捷卡片（AppWidget）如何零开 App 秒打卡？
-- 桌面长按空白处 → 添加小组件 → 找到 **「咕噜獭」**，可选 **4×2 喝水仪表卡** 或 **2×2 迷你打卡卡**。
+### 4. 5 款多彩桌面快捷卡片（AppWidget）如何零开 App 秒打卡？
+- 支持桌面长按 App 图标进入「桌面小卡片工坊」、App「统计」页一键添加，或桌面双指捏合添加，共有 **4×2 咕噜獭补水站、4×1 桌面秒喝栏、2×2 小獭养成盒、2×1 元气补水条、1×2 竖屏萌宠杯** 5 款尺寸与柔彩皮肤。
 - 点击卡片上的 `+150 ml` / `+250 ml` 会发出 `PendingIntent` 广播给 `HydrationWidgetReceiver` → 直接后台写 Room → 撤回过期提醒 → 顺延下次闹钟 → 调用 `HydrationWidgetUpdater` 瞬间刷新桌面的进度条、水量和小水獭成长阶段。
 - 无论在 App 内、通知栏、锁屏页还是手表上喝水，都会反过来自动刷新桌面卡片。
 
@@ -166,15 +166,15 @@ sequenceDiagram
 
 ### 常用一条龙命令（在项目根目录执行）
 ```powershell
-# 1. 跑全部 JVM 核心业务单元测试
-.\gradlew.bat testDebugUnitTest --no-daemon
+# 1. 跑开源版 JVM 核心业务单元测试
+.\gradlew.bat testFossDebugUnitTest --no-daemon
 
-# 2. 编译实机极速包（输出 app\build\outputs\apk\fast\app-fast.apk，仅 ~3.5MB）
-.\gradlew.bat assembleFast --no-daemon
+# 2. 编译开源纯净实机极速包（零联网权限，仅 ~3.6 MB）
+.\gradlew.bat assembleFossFast --no-daemon
 
 # 3. 覆盖安装到已连 USB 的真机（不丢本地记录）
-adb install -r -t app\build\outputs\apk\fast\app-fast.apk
+adb install -r -t app\build\outputs\apk\foss\fast\app-foss-fast.apk
 
 # 4. 在真机运行全链路提醒 + 20 并发压力测试（自动清理临时测试数据）
-.\gradlew.bat connectedDebugAndroidTest --no-daemon
+.\gradlew.bat connectedFossDebugAndroidTest --no-daemon
 ```

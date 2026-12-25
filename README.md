@@ -1,6 +1,12 @@
 ﻿# 咕噜獭（ClearWater）· 柔彩极简智能喝水助手 🦦💧
 
-一款基于 **Jetpack Compose + Material 3 + Clean Architecture** 打造的轻量化、高颜值、真 120Hz 丝滑 Android 喝水打卡与智能提醒应用（包名 `com.xp.drink_anytime`，R8 压缩后仅 **~3.55 MB**）。
+一款基于 **Jetpack Compose + Material 3 + Clean Architecture** 打造的轻量化、高颜值、真 120Hz 丝滑 Android 喝水打卡与智能提醒应用（当前版本 **`v2.0.1`** · 包名 `com.xp.drink_anytime` · R8 混淆压缩后仅 **3.65 MB / 3.70 MB**）。
+
+- 🌐 **1:1 在线可交互网页体验**：https://qazmlp369.github.io/my-products-site/apps/guluta-water/
+- ⚡ **国内高速下载（官方正式版 · 3.70 MB）**：https://dl.xptally.dpdns.org/guluta-water-v2.0.1/guluta-water-v2.0.1-official.apk
+- 🛡️ **零联网开源纯净版（0 联网权限 · 3.65 MB）**：https://dl.xptally.dpdns.org/guluta-water-v2.0.1/guluta-water-v2.0.1-foss.apk
+- 📦 **GitHub 零联网 MIT 开源仓库**：https://github.com/qazmlp369/guluta-water
+- 🏛️ **XP Studio 作品官网总厅**：https://qazmlp369.github.io/my-products-site/
 
 > 💡 **想快速看懂项目架构和每个代码文件的作用？** 请直接阅读白话图解手册 👉 **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)**（含架构图、5 条核心业务流程图与「想改功能找哪个文件」速查表）。
 
@@ -14,7 +20,7 @@
 - **周 / 月 / 年三维度洞察**：柱状趋势图 + 6 阶多彩柔光打卡热力矩阵（支持点选色块查看详情）+ 20 枚饮水成就勋章。
 
 ### 2. 全场景准点提醒：锁屏亮屏 + 智能手表/手环同步
-- **日常节律 & 燃橙冲刺双模式**：提醒时段（精确到分）、间隔（10–240 分）、午休免打扰、冲刺目标与时长全自定义；切换「冲刺模式」全页丝滑升级燃橙鎏金配色 + 萌宠变身绑头带发誓水獭。
+- **日常节律 & 燃橙冲刺双模式（全时段防打扰保护）**：提醒时段（精确到分）、间隔（10–240 分）、午休免打扰、冲刺目标与时长全自定义；切换「冲刺模式」全页丝滑升级燃橙鎏金配色 + 萌宠变身绑头带发誓水獭，且**日常与冲刺模式均严格受时间区间保护 + 响铃前二次硬门禁**，杜绝深夜误响。
 - **穿透息屏精准闹钟**：采用 `AlarmManager.setAlarmClock()` 最高优调度，穿透小米 HyperOS / OPPO ColorOS 深度息屏 Doze，喝完水自动顺延下一次提醒。
 - **锁屏无遮挡滑屏打卡 + 自定义提示音**：到点亮屏直接覆在锁屏界面之上（**不弹系统解锁密码框挡屏**），向右滑动阻尼轨道即可秒记并关闭；支持自由切换 **默认提示音 / 系统自带铃声 / 导入手机本地音频（MP3·M4A·WAV） / 现场录制 15 秒专属提醒语音**，统一互斥音频引擎确保锁屏亮屏 100% 清晰发声。
 - **智能手表 / 智能手环全品牌适配**：内置 `NotificationCompat.WearableExtender` + `setLocalOnly(false)` + 动态防去重文案，且锁屏页启动不误撤通知，兼容小米手环/手表、华为手环/手表、OPPO Watch 与 WearOS 同步震动及抬腕一键打卡。

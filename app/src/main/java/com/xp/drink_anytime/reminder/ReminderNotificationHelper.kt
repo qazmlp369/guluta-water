@@ -6,16 +6,21 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.RectF
 import android.os.Build
 import androidx.core.app.NotificationCompat
+import com.xp.drink_anytime.MainActivity
 import com.xp.drink_anytime.R
+import com.xp.drink_anytime.domain.model.MascotSpecies
+import com.xp.drink_anytime.domain.model.ReminderMode
 import com.xp.drink_anytime.domain.model.UserSettings
 import com.xp.drink_anytime.ui.components.mascotThumbnailDrawable
 import dagger.hilt.android.qualifiers.ApplicationContext
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -44,13 +49,32 @@ class ReminderNotificationHelper @Inject constructor(
         if (!ReminderHealthInspector.isNotificationEnabled(context)) return false
 
         val channelId = ensureChannel(settings.vibrationEnabled)
+        val safeMl = suggestedMl.coerceIn(10, 1000)
         val goalMl = settings.dailyGoalMl.coerceAtLeast(1)
         val remainMl = (goalMl - todayEffectiveMl).coerceAtLeast(0)
+        val percent = ((todayEffectiveMl * 100f) / goalMl).toInt().coerceIn(0, 999)
         val mascotName = settings.mascot.displayName
-        val nowLabel = SimpleDateFormat("HH:mm", Locale.CHINA).format(Date())
+        val isSprint = settings.reminderMode == ReminderMode.SPRINT && !isTest
+        val accentColor = if (isSprint) 0xFFF97316.toInt() else 0xFF3B82F6.toInt()
 
+        // 1. 亮屏玩手机时点击通知横幅 → 直接跳入 App 首页主界面（自动停声，绝不重复弹锁屏闹钟页！）
+        val openMainIntent = Intent(context, MainActivity::class.java).apply {
+            action = MainActivity.ACTION_OPEN_HOME_FROM_REMINDER
+            putExtra(ReminderReceiver.EXTRA_SUGGESTED_ML, safeMl)
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                Intent.FLAG_ACTIVITY_SINGLE_TOP
+        }
+        val openMainPending = PendingIntent.getActivity(
+            context,
+            NOTIFICATION_ID + 10,
+            openMainIntent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+
+        // 2. 仅在锁屏 / 息屏状态下作为 FullScreenIntent 全屏拉起滑屏提醒页
         val fullScreenIntent = Intent(context, ReminderActivity::class.java).apply {
-            putExtra(ReminderReceiver.EXTRA_SUGGESTED_ML, suggestedMl)
+            putExtra(ReminderReceiver.EXTRA_SUGGESTED_ML, safeMl)
             putExtra(ReminderReceiver.EXTRA_IS_TEST, isTest)
             putExtra(ReminderReceiver.EXTRA_FROM_NOTIFICATION, true)
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -64,7 +88,7 @@ class ReminderNotificationHelper @Inject constructor(
 
         val drinkNowIntent = Intent(context, ReminderReceiver::class.java).apply {
             action = ReminderReceiver.ACTION_QUICK_DRINK
-            putExtra(ReminderReceiver.EXTRA_SUGGESTED_ML, suggestedMl)
+            putExtra(ReminderReceiver.EXTRA_SUGGESTED_ML, safeMl)
             putExtra(ReminderReceiver.EXTRA_IS_TEST, isTest)
         }
         val drinkNowPending = PendingIntent.getBroadcast(
@@ -76,7 +100,7 @@ class ReminderNotificationHelper @Inject constructor(
 
         val snoozeIntent = Intent(context, ReminderReceiver::class.java).apply {
             action = ReminderReceiver.ACTION_SNOOZE_10M
-            putExtra(ReminderReceiver.EXTRA_SUGGESTED_ML, suggestedMl)
+            putExtra(ReminderReceiver.EXTRA_SUGGESTED_ML, safeMl)
             putExtra(ReminderReceiver.EXTRA_IS_TEST, isTest)
         }
         val snoozePending = PendingIntent.getBroadcast(
@@ -87,27 +111,28 @@ class ReminderNotificationHelper @Inject constructor(
         )
 
         val titlePrefix = if (isTest) "【测试】" else ""
-        val title = "${titlePrefix}咕噜獭提醒喝水 · $nowLabel"
-        val shortText = if (remainMl > 0) {
-            "${mascotName}喊你喝 ${suggestedMl}ml 水 · 今日 $todayEffectiveMl/${goalMl}ml（还差 ${remainMl}ml）"
+        val title = if (isSprint) {
+            "${titlePrefix}🔥 冲刺补水 · 本次 ${safeMl}ml"
         } else {
-            "${mascotName}提示补水 ${suggestedMl}ml · 今日目标已达成（${todayEffectiveMl}ml）"
+            "${titlePrefix}💧 该喝水啦 · 建议 ${safeMl}ml"
+        }
+        val shortText = if (remainMl > 0) {
+            "${mascotName}喊你小口慢饮 · 今日已喝 $todayEffectiveMl/${goalMl}ml（还差 ${remainMl}ml）"
+        } else {
+            "${mascotName}为你点赞 · 今日已达标（${todayEffectiveMl}ml），保持轻盈补水"
         }
 
-        val largeIcon = runCatching {
-            val opts = BitmapFactory.Options().apply { inSampleSize = 2 }
-            BitmapFactory.decodeResource(context.resources, mascotThumbnailDrawable(settings.mascot.species), opts)
-        }.getOrNull()
+        val largeIcon = createCircularMascotBadge(settings.mascot.species, isSprint)
 
         val drinkAction = NotificationCompat.Action.Builder(
             R.drawable.ic_notification,
-            "喝 +${suggestedMl}ml",
+            "已喝 ${safeMl}ml",
             drinkNowPending,
         ).setShowsUserInterface(false).build()
 
         val snoozeAction = NotificationCompat.Action.Builder(
             R.drawable.ic_notification,
-            "10 分钟后",
+            "10分钟后再喊",
             snoozePending,
         ).setShowsUserInterface(false).build()
 
@@ -119,10 +144,15 @@ class ReminderNotificationHelper @Inject constructor(
 
         val builder = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(R.drawable.ic_notification)
+            .setColor(accentColor)
             .setContentTitle(title)
             .setContentText(shortText)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(shortText))
-            .setSubText("已喝 $todayEffectiveMl/$goalMl ml")
+            .setStyle(
+                NotificationCompat.BigTextStyle()
+                    .setBigContentTitle(title)
+                    .bigText(shortText)
+            )
+            .setSubText("今日 ${percent}%")
             .setWhen(System.currentTimeMillis())
             .setShowWhen(true)
             .setLocalOnly(false)
@@ -131,7 +161,7 @@ class ReminderNotificationHelper @Inject constructor(
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setAutoCancel(true)
-            .setContentIntent(fullScreenPending)
+            .setContentIntent(openMainPending)
             .setFullScreenIntent(fullScreenPending, true)
             .addAction(drinkAction)
             .addAction(snoozeAction)
@@ -155,6 +185,51 @@ class ReminderNotificationHelper @Inject constructor(
     fun dismissReminderNotification() {
         manager?.cancel(NOTIFICATION_ID)
     }
+
+    /**
+     * 生成精致圆形柔彩萌宠徽章作为通知右侧 LargeIcon：
+     * 柔彩圆底（日常冰蓝 / 冲刺暖杏）+ 细描边 + 居中等比手绘萌宠，在亮屏横幅与深浅色通知栏中自然高级。
+     */
+    private fun createCircularMascotBadge(species: MascotSpecies, isSprint: Boolean): Bitmap? = runCatching {
+        val opts = BitmapFactory.Options().apply { inSampleSize = 2 }
+        val raw = BitmapFactory.decodeResource(context.resources, mascotThumbnailDrawable(species), opts)
+            ?: return@runCatching null
+        val size = 144
+        val output = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(output)
+        val cx = size / 2f
+        val cy = size / 2f
+        val radius = size / 2f - 2f
+
+        val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = if (isSprint) 0xFFFFEFE3.toInt() else 0xFFEBF3FF.toInt()
+            style = Paint.Style.FILL
+        }
+        canvas.drawCircle(cx, cy, radius, bgPaint)
+
+        val clipPath = Path().apply { addCircle(cx, cy, radius - 3f, Path.Direction.CW) }
+        canvas.save()
+        canvas.clipPath(clipPath)
+        val inset = size * 0.12f
+        val avail = size - inset * 2f
+        val scale = minOf(avail / raw.width.coerceAtLeast(1), avail / raw.height.coerceAtLeast(1))
+        val drawW = raw.width * scale
+        val drawH = raw.height * scale
+        val left = (size - drawW) / 2f
+        val top = (size - drawH) / 2f
+        val bmpPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        canvas.drawBitmap(raw, null, RectF(left, top, left + drawW, top + drawH), bmpPaint)
+        canvas.restore()
+
+        val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = if (isSprint) 0xFFFDC8A1.toInt() else 0xFFC5DCFD.toInt()
+            style = Paint.Style.STROKE
+            strokeWidth = 3f
+        }
+        canvas.drawCircle(cx, cy, radius - 1.5f, borderPaint)
+        raw.recycle()
+        output
+    }.getOrNull()
 
     /**
      * 高优提醒通知通道（v3）：

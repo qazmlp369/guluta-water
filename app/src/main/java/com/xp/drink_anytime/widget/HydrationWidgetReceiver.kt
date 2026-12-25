@@ -36,7 +36,7 @@ class HydrationWidgetReceiver : BroadcastReceiver() {
             try {
                 when (action) {
                     ACTION_WIDGET_DRINK -> {
-                        val ml = intent.getIntExtra(EXTRA_DRINK_ML, 250).coerceIn(50, 1000)
+                        val ml = intent.getIntExtra(EXTRA_DRINK_ML, 250).coerceIn(10, 1000)
                         ReminderSoundPlayer.stop()
                         hydrationRepository.addRecord(ml, DrinkType.WATER)
                         notificationHelper.dismissReminderNotification()

@@ -146,9 +146,16 @@ fun ClearWaterAppRoot() {
     val remoteSnapshot by remoteOps.snapshot.collectAsStateWithLifecycle()
     val showWidgetGallery by WidgetStudioBridge.showGallery.collectAsStateWithLifecycle()
     val widgetGuideRequest by WidgetStudioBridge.pendingGuide.collectAsStateWithLifecycle()
+    val homeNavTick by WidgetStudioBridge.homeNavigationTick.collectAsStateWithLifecycle()
 
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var remindSprintActive by remember { mutableStateOf(false) }
+
+    LaunchedEffect(homeNavTick) {
+        if (homeNavTick > 0L) {
+            selectedTab = TopDestination.HOME.index
+        }
+    }
 
     val notifLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()

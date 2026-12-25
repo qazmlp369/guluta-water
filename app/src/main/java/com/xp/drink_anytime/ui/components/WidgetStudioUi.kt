@@ -73,6 +73,9 @@ object WidgetStudioBridge {
     private val _pendingGuide = MutableStateFlow<WidgetGuideRequest?>(null)
     val pendingGuide: StateFlow<WidgetGuideRequest?> = _pendingGuide.asStateFlow()
 
+    private val _homeNavigationTick = MutableStateFlow(0L)
+    val homeNavigationTick: StateFlow<Long> = _homeNavigationTick.asStateFlow()
+
     fun openGallery() {
         _showGallery.value = true
     }
@@ -87,6 +90,10 @@ object WidgetStudioBridge {
 
     fun dismissGuide() {
         _pendingGuide.value = null
+    }
+
+    fun navigateToHome() {
+        _homeNavigationTick.value = System.nanoTime()
     }
 }
 

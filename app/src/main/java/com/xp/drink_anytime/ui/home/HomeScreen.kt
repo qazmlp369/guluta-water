@@ -664,12 +664,14 @@ fun HomeScreen(
         val initVol = state.quickCupVolumes.getOrElse(slotIdx) { 300 }
         TactileRulerSheet(
             title = "自定义「$slotLabel」容量",
-            subtitle = "设置后首页一键秒记，不用每次再选 · 当前饮品：${state.selectedDrink.displayName}",
+            subtitle = "支持 10–1000ml，设置后首页、亮屏提醒与桌面卡片同步生效 · 当前饮品：${state.selectedDrink.displayName}",
             initialValue = initVol,
-            minValue = 50,
+            minValue = 10,
             maxValue = 1000,
             stepValue = 10,
             majorInterval = 100,
+            quickPresets = listOf(50, 80, 100, 150, 250, 350),
+            showStepButtons = true,
             confirmLabel = { "记入并设为「$slotLabel」" },
             secondaryLabel = { if (slotIdx == 3) "仅记这一次" else "仅更新此格" },
             onSecondaryConfirm = { vol ->

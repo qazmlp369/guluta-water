@@ -8,6 +8,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import com.xp.drink_anytime.reminder.ReminderNotificationHelper
+import com.xp.drink_anytime.reminder.ReminderSoundPlayer
 import com.xp.drink_anytime.ui.components.WidgetStudioBridge
 import com.xp.drink_anytime.ui.navigation.ClearWaterAppRoot
 import com.xp.drink_anytime.ui.theme.ClearWaterTheme
@@ -15,6 +17,7 @@ import com.xp.drink_anytime.widget.HydrationWidgetStyle
 import com.xp.drink_anytime.widget.HydrationWidgetUpdater
 import com.xp.drink_anytime.widget.PinWidgetResult
 import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 
 /**
  * 咕噜獭唯一宿主 Activity：
@@ -25,6 +28,8 @@ import dagger.hilt.android.AndroidEntryPoint
  */
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+
+    @Inject lateinit var notificationHelper: ReminderNotificationHelper
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(
@@ -50,6 +55,12 @@ class MainActivity : ComponentActivity() {
 
     private fun handleWidgetShortcutIntent(incoming: Intent?) {
         when (incoming?.action) {
+            ACTION_OPEN_HOME_FROM_REMINDER -> {
+                incoming.action = null
+                ReminderSoundPlayer.stop()
+                notificationHelper.dismissReminderNotification()
+                WidgetStudioBridge.navigateToHome()
+            }
             ACTION_OPEN_WIDGET_STUDIO -> {
                 incoming.action = null
                 WidgetStudioBridge.openGallery()
@@ -106,6 +117,7 @@ class MainActivity : ComponentActivity() {
     }
 
     companion object {
+        const val ACTION_OPEN_HOME_FROM_REMINDER = "com.xp.drink_anytime.action.OPEN_HOME_FROM_REMINDER"
         const val ACTION_OPEN_WIDGET_STUDIO = "com.xp.drink_anytime.action.OPEN_WIDGET_STUDIO"
         const val ACTION_PIN_WIDGET_LARGE = "com.xp.drink_anytime.action.PIN_WIDGET_LARGE"
     }

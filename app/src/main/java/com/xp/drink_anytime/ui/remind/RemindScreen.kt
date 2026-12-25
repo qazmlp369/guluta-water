@@ -81,6 +81,7 @@ import com.xp.drink_anytime.ui.components.IosSwitch
 import com.xp.drink_anytime.ui.components.PeekingPetSticker
 import com.xp.drink_anytime.ui.components.ReminderSoundSheet
 import com.xp.drink_anytime.ui.components.SmoothBottomSheet
+import com.xp.drink_anytime.ui.components.TactileRulerSheet
 import com.xp.drink_anytime.ui.components.bounceClickable
 import com.xp.drink_anytime.ui.home.DashboardCard
 import com.xp.drink_anytime.ui.icons.AntIcons
@@ -171,7 +172,9 @@ fun RemindScreen(
     var showNoonSheet by remember { mutableStateOf(false) }
     var showSprintSheet by remember { mutableStateOf(false) }
     var showSoundSheet by remember { mutableStateOf(false) }
-    val anySheetOpen = showWakeWindowSheet || showIntervalSheet || showNoonSheet || showSprintSheet || showSoundSheet
+    var showReminderVolumeSheet by remember { mutableStateOf(false) }
+    val anySheetOpen = showWakeWindowSheet || showIntervalSheet || showNoonSheet ||
+        showSprintSheet || showSoundSheet || showReminderVolumeSheet
 
     // 日常 ↔ 冲刺丝滑变身色彩动画
     val heroStart by animateColorAsState(
@@ -772,6 +775,64 @@ fun RemindScreen(
                     onRowClick = { showSoundSheet = true },
                     onCheckedChange = { viewModel.toggleSoundAndVibration(it) },
                 )
+
+                HorizontalDivider(
+                    thickness = 0.5.dp,
+                    color = colors.hairline,
+                    modifier = Modifier.padding(vertical = 12.dp),
+                )
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { showReminderVolumeSheet = true },
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(30.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(colors.blueSoft),
+                        ) {
+                            Icon(AntIcons.Water, null, tint = colors.blue, modifier = Modifier.size(15.dp))
+                        }
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Column {
+                            Text(
+                                text = "单次建议饮水量",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = colors.ink,
+                            )
+                            Text(
+                                text = "亮屏提醒、通知栏与手表默认水量 · 轻点自定义",
+                                fontSize = 10.5.sp,
+                                color = colors.inkTertiary,
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(colors.blueSoft)
+                            .border(1.dp, colors.blueBorder, CircleShape)
+                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                    ) {
+                        Text(
+                            text = "${state.preferredReminderMl} ml ›",
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = colors.blue,
+                        )
+                    }
+                }
             }
 
             // 6. 提醒权限体检 + 锁屏/智能手表一键实测控制台
@@ -885,6 +946,27 @@ fun RemindScreen(
                 viewModel.updateCustomReminderSound(type, uriOrPath, name)
             },
             onDismiss = { showSoundSheet = false },
+        )
+    }
+
+    // 自定义「单次建议饮水量」（最低支持 10 ml，适配女生小口慢饮习惯）
+    if (showReminderVolumeSheet) {
+        TactileRulerSheet(
+            title = "自定义单次建议饮水量",
+            subtitle = "设置后亮屏弹窗、通知横幅与手表一键喝水均默认推荐此水量（10–1000 ml）",
+            initialValue = state.preferredReminderMl,
+            minValue = 10,
+            maxValue = 1000,
+            stepValue = 10,
+            majorInterval = 100,
+            quickPresets = listOf(30, 50, 80, 100, 150, 250),
+            showStepButtons = true,
+            confirmLabel = { "保存为默认建议 $it ml" },
+            onDismiss = { showReminderVolumeSheet = false },
+            onConfirm = { vol ->
+                viewModel.updatePreferredReminderMl(vol)
+                showReminderVolumeSheet = false
+            },
         )
     }
 }

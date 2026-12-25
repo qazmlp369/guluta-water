@@ -42,6 +42,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -50,28 +51,33 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.xp.drink_anytime.domain.model.DrinkType
 import com.xp.drink_anytime.domain.model.MascotConfig
+import com.xp.drink_anytime.domain.model.UserSettings
 import com.xp.drink_anytime.domain.repository.HydrationRepository
 import com.xp.drink_anytime.domain.repository.SettingsRepository
 import com.xp.drink_anytime.ui.components.MinimalPulseBars
 import com.xp.drink_anytime.ui.components.SlideToHydrateTrack
+import com.xp.drink_anytime.ui.components.TactileRulerSheet
 import com.xp.drink_anytime.ui.components.bounceClickable
+import com.xp.drink_anytime.ui.components.bounceCombinedClickable
 import com.xp.drink_anytime.ui.components.mascotThumbnailDrawable
 import com.xp.drink_anytime.ui.theme.ClearWaterTheme
 import com.xp.drink_anytime.ui.theme.ClearWaterThemeTokens
 import com.xp.drink_anytime.widget.HydrationWidgetUpdater
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -107,22 +113,35 @@ class ReminderActivity : ComponentActivity() {
         handleReminderIntent(intent)
 
         setContent {
-            val mascotFlow = remember(settingsRepository) {
-                settingsRepository.settings.map { it.mascot }
-            }
-            val mascot by mascotFlow.collectAsStateWithLifecycle(initialValue = MascotConfig())
+            val settings by settingsRepository.settings.collectAsStateWithLifecycle(initialValue = UserSettings())
             val session by reminderSession.collectAsStateWithLifecycle()
 
             ClearWaterTheme {
                 CalmDashboardReminderContent(
                     session = session,
-                    mascot = mascot,
+                    mascot = settings.mascot,
+                    quickCupVolumes = settings.quickCupVolumes,
+                    onUpdateQuickCupSlot = { slotIndex, newMl ->
+                        lifecycleScope.launch {
+                            settingsRepository.updateQuickCupVolume(slotIndex, newMl)
+                            settingsRepository.updateSelectedVolume(newMl)
+                            reminderScheduler.syncSchedule()
+                            HydrationWidgetUpdater.refreshAllAsync(this@ReminderActivity)
+                        }
+                    },
+                    onSavePreferredReminderMl = { newMl ->
+                        lifecycleScope.launch {
+                            settingsRepository.updateSelectedVolume(newMl)
+                            reminderScheduler.syncSchedule()
+                        }
+                    },
                     onConfirmDrink = { ml ->
                         if (actionHandled) return@CalmDashboardReminderContent
                         actionHandled = true
                         stopAlert()
                         notificationHelper.dismissReminderNotification()
                         lifecycleScope.launch {
+                            settingsRepository.updateSelectedVolume(ml)
                             hydrationRepository.addRecord(ml, DrinkType.WATER)
                             reminderScheduler.syncSchedule()
                             HydrationWidgetUpdater.refreshAllAsync(this@ReminderActivity)
@@ -160,18 +179,25 @@ class ReminderActivity : ComponentActivity() {
 
     private fun handleReminderIntent(incoming: Intent?) {
         actionHandled = false
-        val initialMl = (incoming?.getIntExtra(ReminderReceiver.EXTRA_SUGGESTED_ML, 250) ?: 250)
-            .coerceIn(100, 600)
+        val rawSuggested = incoming?.getIntExtra(ReminderReceiver.EXTRA_SUGGESTED_ML, -1) ?: -1
+        val initialMl = if (rawSuggested > 0) rawSuggested.coerceIn(10, 1000) else 250
         val fromNotification = incoming?.getBooleanExtra(ReminderReceiver.EXTRA_FROM_NOTIFICATION, false) == true
+        val triggerNow = System.currentTimeMillis()
         reminderSession.value = ReminderPromptSession(
             initialMl = initialMl,
-            triggerMillis = System.currentTimeMillis(),
+            triggerMillis = triggerNow,
         )
 
         // 锁屏/亮屏拉起与手动预览统一使用 ReminderSoundPlayer：
         // 若由 ReminderReceiver 刚刚触发且正在响铃则直接复用绝不双响，若未在播则立即补播（100% 有声！）
         lifecycleScope.launch {
             val settings = settingsRepository.getSnapshot()
+            if (rawSuggested <= 0) {
+                val prefMl = settings.selectedVolumeMl.coerceIn(10, 1000)
+                if (reminderSession.value.triggerMillis == triggerNow && reminderSession.value.initialMl != prefMl) {
+                    reminderSession.value = ReminderPromptSession(initialMl = prefMl, triggerMillis = triggerNow)
+                }
+            }
             if (settings.soundEnabled && (!fromNotification || !ReminderSoundPlayer.isPlaying())) {
                 ReminderSoundPlayer.play(applicationContext, settings)
             }
@@ -235,12 +261,25 @@ private data class ReminderPromptSession(
 private fun CalmDashboardReminderContent(
     session: ReminderPromptSession,
     mascot: MascotConfig,
+    quickCupVolumes: List<Int>,
+    onUpdateQuickCupSlot: (slotIndex: Int, newMl: Int) -> Unit,
+    onSavePreferredReminderMl: (Int) -> Unit,
     onConfirmDrink: (Int) -> Unit,
     onSnooze: (Int) -> Unit,
     onSkip: () -> Unit,
 ) {
     val colors = ClearWaterThemeTokens.colors
-    var selectedMl by remember(session.triggerMillis) { mutableIntStateOf(session.initialMl) }
+    val haptic = LocalHapticFeedback.current
+    var selectedMl by remember(session.triggerMillis, session.initialMl) {
+        mutableIntStateOf(session.initialMl.coerceIn(10, 1000))
+    }
+    var showCustomMlSheet by remember { mutableStateOf(false) }
+    var editingPresetSlot by remember { mutableStateOf<Int?>(null) }
+
+    val presetOptions = remember(quickCupVolumes) {
+        if (quickCupVolumes.size >= 3) quickCupVolumes.take(3) else listOf(150, 250, 400)
+    }
+    val isCustomSelected = selectedMl !in presetOptions
     val nowTime = remember(session.triggerMillis) {
         SimpleDateFormat("HH:mm", Locale.CHINA).format(Date(session.triggerMillis.takeIf { it > 0L } ?: System.currentTimeMillis()))
     }
@@ -398,7 +437,7 @@ private fun CalmDashboardReminderContent(
                 // 底部极净交互卡片
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(if (isCompactHeight) 10.dp else 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(if (isCompactHeight) 10.dp else 13.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .shadow(18.dp, RoundedCornerShape(26.dp), spotColor = ComposeColor(0x16141B29))
@@ -407,18 +446,27 @@ private fun CalmDashboardReminderContent(
                         .border(1.dp, ComposeColor.White, RoundedCornerShape(26.dp))
                         .padding(if (isCompactHeight) 14.dp else 18.dp),
                 ) {
-                Text(
-                    text = "快捷选择本次饮水量",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = colors.inkSecondary,
-                )
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = "快捷选择本次饮水量",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.inkSecondary,
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = "轻点选择 · 点「自定义」或长按前三档自由改小口容量",
+                        fontSize = 10.5.sp,
+                        color = colors.inkTertiary,
+                        textAlign = TextAlign.Center,
+                    )
+                }
 
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(7.dp),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    listOf(150, 250, 400).forEach { vol ->
+                    presetOptions.forEachIndexed { idx, vol ->
                         val active = selectedMl == vol
                         Box(
                             contentAlignment = Alignment.Center,
@@ -427,20 +475,59 @@ private fun CalmDashboardReminderContent(
                                 .clip(RoundedCornerShape(14.dp))
                                 .background(if (active) colors.blueSoft else ComposeColor(0xFFF8F9FC))
                                 .border(
-                                    width = if (active) 1.5.dp else 0.dp,
-                                    color = if (active) colors.blue.copy(alpha = 0.36f) else ComposeColor.Transparent,
+                                    width = if (active) 1.5.dp else 0.8.dp,
+                                    color = if (active) colors.blue.copy(alpha = 0.42f) else colors.hairline,
                                     shape = RoundedCornerShape(14.dp),
                                 )
-                                .bounceClickable { selectedMl = vol }
-                                .padding(vertical = 10.dp),
+                                .bounceCombinedClickable(
+                                    onLongClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        editingPresetSlot = idx
+                                    },
+                                    onClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        selectedMl = vol
+                                    },
+                                )
+                                .padding(vertical = 10.dp, horizontal = 2.dp),
                         ) {
                             Text(
-                                text = "$vol ml",
-                                fontSize = 13.sp,
+                                text = "${vol}ml",
+                                fontSize = 12.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = if (active) colors.blue else colors.inkSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
+                    }
+
+                    // 第 4 枚：自定义小口 / 任意容量按钮（锁屏免解锁也可单手调！）
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .weight(1.08f)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(if (isCustomSelected) colors.blueSoft else colors.peachSoft.copy(alpha = 0.55f))
+                            .border(
+                                width = if (isCustomSelected) 1.5.dp else 1.dp,
+                                color = if (isCustomSelected) colors.blue.copy(alpha = 0.46f) else colors.peachBorder,
+                                shape = RoundedCornerShape(14.dp),
+                            )
+                            .bounceClickable {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                showCustomMlSheet = true
+                            }
+                            .padding(vertical = 10.dp, horizontal = 2.dp),
+                    ) {
+                        Text(
+                            text = if (isCustomSelected) "${selectedMl}ml ✎" else "自定义",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = if (isCustomSelected) colors.blue else ComposeColor(0xFFC25E00),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                 }
 
@@ -477,6 +564,58 @@ private fun CalmDashboardReminderContent(
                 }
             }
         }
+        }
+
+        // 自定义本次饮水量抽屉（内置女生小口快选胶囊 + ±10ml 单手按钮 + 刻度尺 + 可选数字输入）
+        if (showCustomMlSheet) {
+            TactileRulerSheet(
+                title = "自定义本次饮水量",
+                subtitle = "小口慢饮更舒服（支持 10–1000 ml，锁屏可直接点胶囊或 ± 微调）",
+                initialValue = selectedMl,
+                minValue = 10,
+                maxValue = 1000,
+                stepValue = 10,
+                majorInterval = 100,
+                quickPresets = listOf(30, 50, 80, 100, 120, 150),
+                showStepButtons = true,
+                confirmLabel = { "设为 $it ml 并记住习惯" },
+                secondaryLabel = { "仅本次 $it ml" },
+                onSecondaryConfirm = { vol ->
+                    selectedMl = vol
+                    showCustomMlSheet = false
+                },
+                onDismiss = { showCustomMlSheet = false },
+                onConfirm = { vol ->
+                    selectedMl = vol
+                    onSavePreferredReminderMl(vol)
+                    showCustomMlSheet = false
+                },
+            )
+        }
+
+        // 长按前 3 档快捷按钮时，直接修改并永久保存该档杯量（同步首页与桌面卡片）
+        editingPresetSlot?.let { slotIdx ->
+            val slotNames = listOf("第 1 档（小口）", "第 2 档（常用）", "第 3 档（大杯）")
+            val slotName = slotNames.getOrElse(slotIdx) { "常用档" }
+            val currentSlotVol = presetOptions.getOrElse(slotIdx) { selectedMl }
+            TactileRulerSheet(
+                title = "修改「$slotName」容量",
+                subtitle = "保存后首页、亮屏提醒页与桌面小卡片同步更新",
+                initialValue = currentSlotVol,
+                minValue = 10,
+                maxValue = 1000,
+                stepValue = 10,
+                majorInterval = 100,
+                quickPresets = listOf(30, 50, 80, 100, 150, 250),
+                showStepButtons = true,
+                confirmLabel = { "保存为 $it ml 并选中" },
+                onDismiss = { editingPresetSlot = null },
+                onConfirm = { vol ->
+                    selectedMl = vol
+                    onUpdateQuickCupSlot(slotIdx, vol)
+                    editingPresetSlot = null
+                },
+            )
         }
     }
 }

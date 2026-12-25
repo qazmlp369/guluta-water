@@ -69,6 +69,8 @@ fun TactileRulerSheet(
     confirmLabel: (Int) -> String,
     secondaryLabel: ((Int) -> String)? = null,
     onSecondaryConfirm: ((Int) -> Unit)? = null,
+    quickPresets: List<Int> = emptyList(),
+    showStepButtons: Boolean = false,
     weightKg: Int? = null,
     onApplyWeightRecommendation: ((Int) -> Unit)? = null,
     onConfirmWithWeight: ((goalMl: Int, weightKg: Int) -> Unit)? = null,
@@ -155,46 +157,93 @@ fun TactileRulerSheet(
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Row(
-                    verticalAlignment = Alignment.Bottom,
-                    horizontalArrangement = Arrangement.Center,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(colors.blueCardStart)
-                        .border(1.2.dp, colors.blueBorder, RoundedCornerShape(18.dp))
-                        .padding(horizontal = 20.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    BasicTextField(
-                        value = valueInputText,
-                        onValueChange = { raw ->
-                            val digits = raw.filter { it.isDigit() }.take(4)
-                            valueInputText = digits
-                            digits.toIntOrNull()?.let { parsed ->
-                                if (parsed in minValue..maxValue) {
-                                    currentValue = parsed
+                    if (showStepButtons) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(colors.blueSoft)
+                                .border(1.dp, colors.blueBorder, RoundedCornerShape(12.dp))
+                                .bounceClickable {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    syncValue(currentValue - stepValue)
+                                },
+                        ) {
+                            Text(
+                                text = "−",
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = colors.blue,
+                            )
+                        }
+                    }
+                    Row(
+                        verticalAlignment = Alignment.Bottom,
+                        horizontalArrangement = Arrangement.Center,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(colors.blueCardStart)
+                            .border(1.2.dp, colors.blueBorder, RoundedCornerShape(18.dp))
+                            .padding(horizontal = 20.dp, vertical = 10.dp),
+                    ) {
+                        BasicTextField(
+                            value = valueInputText,
+                            onValueChange = { raw ->
+                                val digits = raw.filter { it.isDigit() }.take(4)
+                                valueInputText = digits
+                                digits.toIntOrNull()?.let { parsed ->
+                                    if (parsed in minValue..maxValue) {
+                                        currentValue = parsed
+                                    }
                                 }
-                            }
-                        },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        textStyle = TextStyle(
-                            fontSize = 36.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = colors.ink,
-                            textAlign = TextAlign.Center,
-                            letterSpacing = (-1.2).sp,
-                            fontFeatureSettings = "tnum",
-                        ),
-                        cursorBrush = SolidColor(colors.blue),
-                        modifier = Modifier.width(120.dp),
-                    )
-                    Spacer(Modifier.width(4.dp))
-                    Text(
-                        text = "ml",
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = colors.blue,
-                        modifier = Modifier.padding(bottom = 6.dp),
-                    )
+                            },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            textStyle = TextStyle(
+                                fontSize = 36.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = colors.ink,
+                                textAlign = TextAlign.Center,
+                                letterSpacing = (-1.2).sp,
+                                fontFeatureSettings = "tnum",
+                            ),
+                            cursorBrush = SolidColor(colors.blue),
+                            modifier = Modifier.width(120.dp),
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            text = "ml",
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.blue,
+                            modifier = Modifier.padding(bottom = 6.dp),
+                        )
+                    }
+                    if (showStepButtons) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(colors.blueSoft)
+                                .border(1.dp, colors.blueBorder, RoundedCornerShape(12.dp))
+                                .bounceClickable {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    syncValue(currentValue + stepValue)
+                                },
+                        ) {
+                            Text(
+                                text = "+",
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = colors.blue,
+                            )
+                        }
+                    }
                 }
                 Spacer(Modifier.height(6.dp))
                 Text(
@@ -263,6 +312,50 @@ fun TactileRulerSheet(
                         strokeWidth = 2.6.dp.toPx(),
                         cap = StrokeCap.Round,
                     )
+                }
+            }
+
+            // 小口/常用快选胶囊（锁屏免键盘单手 1 秒切换）
+            if (quickPresets.isNotEmpty()) {
+                Spacer(Modifier.height(12.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    quickPresets.chunked(3).forEach { rowItems ->
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            rowItems.forEach { preset ->
+                                val active = currentValue == preset
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(if (active) colors.blueSoft else colors.surfaceMuted.copy(alpha = 0.72f))
+                                        .border(
+                                            width = if (active) 1.3.dp else 0.8.dp,
+                                            color = if (active) colors.blue.copy(alpha = 0.48f) else colors.hairline,
+                                            shape = RoundedCornerShape(12.dp),
+                                        )
+                                        .bounceClickable {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            syncValue(preset)
+                                        }
+                                        .padding(vertical = 8.dp),
+                                ) {
+                                    Text(
+                                        text = "$preset ml",
+                                        fontSize = 12.5.sp,
+                                        fontWeight = if (active) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                        color = if (active) colors.blue else colors.inkSecondary,
+                                    )
+                                }
+                            }
+                            repeat(3 - rowItems.size) {
+                                Spacer(modifier = Modifier.weight(1f))
+                            }
+                        }
+                    }
                 }
             }
 

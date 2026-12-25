@@ -31,6 +31,7 @@ data class RemindUiState(
     val sprintPlan: SprintPlan = SprintPlan(1000, 3, 4, 250, 45),
     val sprintWindowNotice: String? = null,
     val sprintDeferredToNextWindow: Boolean = false,
+    val preferredReminderMl: Int = 250,
     val defaultPreviewMl: Int = 250,
     val todayDrinkCount: Int = 0,
 )

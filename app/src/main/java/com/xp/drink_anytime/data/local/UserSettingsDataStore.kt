@@ -138,7 +138,7 @@ class UserSettingsDataStore @Inject constructor(
     }
 
     suspend fun updateSelectedVolume(volumeMl: Int) {
-        context.clearWaterDataStore.edit { it[Keys.SELECTED_VOLUME] = volumeMl.coerceIn(50, 1000) }
+        context.clearWaterDataStore.edit { it[Keys.SELECTED_VOLUME] = volumeMl.coerceIn(10, 1000) }
     }
 
     suspend fun updateCustomVolume(volumeMl: Int) {
@@ -146,7 +146,7 @@ class UserSettingsDataStore @Inject constructor(
     }
 
     suspend fun updateQuickCupVolume(index: Int, volumeMl: Int) {
-        val safeVol = volumeMl.coerceIn(50, 1000)
+        val safeVol = volumeMl.coerceIn(10, 1000)
         val safeIdx = index.coerceIn(0, 3)
         context.clearWaterDataStore.edit { prefs ->
             val current = parseQuickVolumes(prefs[Keys.QUICK_VOLUMES_CSV], prefs[Keys.CUSTOM_VOLUME] ?: 300).toMutableList()
@@ -167,9 +167,9 @@ class UserSettingsDataStore @Inject constructor(
     }
 
     private fun parseQuickVolumes(csv: String?, fallbackMyCup: Int): List<Int> {
-        val parts = csv?.split(",")?.mapNotNull { it.trim().toIntOrNull()?.coerceIn(50, 1000) }
+        val parts = csv?.split(",")?.mapNotNull { it.trim().toIntOrNull()?.coerceIn(10, 1000) }
         if (parts != null && parts.size == 4) return parts
-        return listOf(150, 250, 400, fallbackMyCup.coerceIn(50, 1000))
+        return listOf(150, 250, 400, fallbackMyCup.coerceIn(10, 1000))
     }
 
     suspend fun updateReminderEnabled(enabled: Boolean) {
